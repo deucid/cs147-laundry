@@ -1,0 +1,760 @@
+[
+    {
+        "id": "tab_laundry",
+        "type": "tab",
+        "label": "Laundry Monitor (Dashboard 2.0)",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "mqtt_in_telemetry",
+        "type": "mqtt in",
+        "z": "tab_laundry",
+        "name": "Telemetry (iot/T23/telemetry)",
+        "topic": "iot/T23/telemetry",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "a5f0c1d2e3b40020",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 180,
+        "y": 180,
+        "wires": [
+            [
+                "fn_laundry_fsm"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt_in_status",
+        "type": "mqtt in",
+        "z": "tab_laundry",
+        "name": "Device Status (iot/T23/status)",
+        "topic": "iot/T23/status",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "a5f0c1d2e3b40020",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 180,
+        "y": 80,
+        "wires": [
+            [
+                "fn_format_status"
+            ]
+        ]
+    },
+    {
+        "id": "fn_format_status",
+        "type": "function",
+        "z": "tab_laundry",
+        "name": "Format Online Status",
+        "func": "const s = String(msg.payload || \"\").trim().toLowerCase();\nif (s === \"online\") {\n    msg.payload = \"🟢 online\";\n} else if (s === \"offline\") {\n    msg.payload = \"🔴 offline\";\n} else {\n    msg.payload = s || \"unknown\";\n}\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 450,
+        "y": 80,
+        "wires": [
+            [
+                "ui_txt_online"
+            ]
+        ]
+    },
+    {
+        "id": "inj_thresh_init",
+        "type": "inject",
+        "z": "tab_laundry",
+        "name": "Init Threshold (0.15 m/s²)",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "0.5",
+        "topic": "set_thresh",
+        "payload": "0.15",
+        "payloadType": "num",
+        "x": 170,
+        "y": 260,
+        "wires": [
+            [
+                "ui_slider_thresh",
+                "fn_laundry_fsm"
+            ]
+        ]
+    },
+    {
+        "id": "inj_timeout_init",
+        "type": "inject",
+        "z": "tab_laundry",
+        "name": "Init Timeout (180 s)",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "0.5",
+        "topic": "set_timeout",
+        "payload": "180",
+        "payloadType": "num",
+        "x": 150,
+        "y": 320,
+        "wires": [
+            [
+                "ui_slider_timeout",
+                "fn_laundry_fsm"
+            ]
+        ]
+    },
+    {
+        "id": "ui_slider_thresh",
+        "type": "ui-slider",
+        "z": "tab_laundry",
+        "group": "ui_group_controls",
+        "name": "Start Threshold Slider",
+        "label": "Start Threshold (m/s²)",
+        "tooltip": "Minimum RMS vibration to detect an active cycle",
+        "order": 1,
+        "width": 6,
+        "height": 1,
+        "passthru": false,
+        "outs": "end",
+        "topic": "set_thresh",
+        "topicType": "str",
+        "thumbLabel": "always",
+        "showTicks": "false",
+        "min": "0.01",
+        "max": "1",
+        "step": "0.01",
+        "className": "",
+        "iconPrepend": "",
+        "iconAppend": "",
+        "color": "",
+        "colorTrack": "",
+        "colorThumb": "",
+        "showTextField": false,
+        "x": 440,
+        "y": 260,
+        "wires": [
+            [
+                "fn_laundry_fsm"
+            ]
+        ]
+    },
+    {
+        "id": "ui_slider_timeout",
+        "type": "ui-slider",
+        "z": "tab_laundry",
+        "group": "ui_group_controls",
+        "name": "Quiet Timeout Slider",
+        "label": "Done Quiet Timeout (seconds)",
+        "tooltip": "How long vibration must stay quiet before marking Done",
+        "order": 2,
+        "width": 6,
+        "height": 1,
+        "passthru": false,
+        "outs": "end",
+        "topic": "set_timeout",
+        "topicType": "str",
+        "thumbLabel": "always",
+        "showTicks": "false",
+        "min": "10",
+        "max": "300",
+        "step": "10",
+        "className": "",
+        "iconPrepend": "",
+        "iconAppend": "",
+        "color": "",
+        "colorTrack": "",
+        "colorThumb": "",
+        "showTextField": false,
+        "x": 440,
+        "y": 320,
+        "wires": [
+            [
+                "fn_laundry_fsm"
+            ]
+        ]
+    },
+    {
+        "id": "ui_btn_reset",
+        "type": "ui-button",
+        "z": "tab_laundry",
+        "group": "ui_group_status",
+        "name": "Acknowledge / Reset Button",
+        "label": "Acknowledge / Reset",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "check-circle",
+        "iconPosition": "left",
+        "payload": "reset",
+        "payloadType": "str",
+        "topic": "reset",
+        "topicType": "str",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 420,
+        "y": 380,
+        "wires": [
+            [
+                "fn_laundry_fsm"
+            ]
+        ]
+    },
+    {
+        "id": "fn_laundry_fsm",
+        "type": "function",
+        "z": "tab_laundry",
+        "name": "Laundry State Machine",
+        "func": "let startThresh = flow.get(\"startThresh\");\nif (typeof startThresh !== \"number\") startThresh = 0.15;\n\nlet stopConfirmSec = flow.get(\"stopConfirmSec\");\nif (typeof stopConfirmSec !== \"number\") stopConfirmSec = 180;\n\nif (msg.topic === \"set_thresh\") {\n    const v = Number(msg.payload);\n    if (!Number.isNaN(v) && v > 0) {\n        startThresh = v;\n        flow.set(\"startThresh\", startThresh);\n    }\n    return null;\n}\n\nif (msg.topic === \"set_timeout\") {\n    const v = Number(msg.payload);\n    if (!Number.isNaN(v) && v >= 10) {\n        stopConfirmSec = v;\n        flow.set(\"stopConfirmSec\", stopConfirmSec);\n    }\n    return null;\n}\n\nlet state = context.get(\"state\") || \"IDLE\";\nlet confirmStartMs = context.get(\"confirmStartMs\") || null;\nlet runStartMs = context.get(\"runStartMs\") || null;\nlet quietStartMs = context.get(\"quietStartMs\") || null;\nlet lastDoneStr = context.get(\"lastDoneStr\") || \"—\";\n\nfunction formatDuration(sec) {\n    sec = Math.max(0, Math.floor(sec));\n    const h = Math.floor(sec / 3600);\n    const m = Math.floor((sec % 3600) / 60);\n    const s = sec % 60;\n    if (h > 0) return `${h}h ${m}m ${s}s`;\n    if (m > 0) return `${m}m ${s}s`;\n    return `${s}s`;\n}\n\nif (msg.topic === \"reset\") {\n    state = \"IDLE\";\n    confirmStartMs = null;\n    runStartMs = null;\n    quietStartMs = null;\n    context.set(\"state\", state);\n    context.set(\"confirmStartMs\", null);\n    context.set(\"runStartMs\", null);\n    context.set(\"quietStartMs\", null);\n    return [\n        { payload: \"⚪ IDLE (Waiting for cycle)\" },\n        { payload: \"0s\" },\n        { payload: lastDoneStr },\n        null, null, null, null, null, null\n    ];\n}\n\nlet data = msg.payload;\nif (typeof data === \"string\") {\n    try {\n        data = JSON.parse(data);\n    } catch (e) {\n        node.warn(\"Invalid JSON telemetry: \" + e.message);\n        return null;\n    }\n}\nif (!data || typeof data !== \"object\") return null;\n\nconst now = Date.now();\nconst startConfirmSec = 10;\nconst stopThresh = startThresh;\nconst rms = (typeof data.rms === \"number\") ? data.rms : null;\n\nlet stateText = \"\";\nlet runtimeText = \"0s\";\nlet notifyMsg = null;\n\nif (rms === null) {\n    stateText = \"⚠️ Sensor Missing (rms=null)\";\n} else {\n    if (state === \"IDLE\" || state === \"DONE\") {\n        if (rms > startThresh) {\n            if (confirmStartMs === null) {\n                confirmStartMs = now;\n            }\n            const elapsed = (now - confirmStartMs) / 1000;\n            if (elapsed >= startConfirmSec) {\n                state = \"RUNNING\";\n                runStartMs = confirmStartMs;\n                confirmStartMs = null;\n                quietStartMs = null;\n            }\n        } else {\n            confirmStartMs = null;\n        }\n    } else if (state === \"RUNNING\") {\n        if (rms < stopThresh) {\n            state = \"PAUSING\";\n            quietStartMs = now;\n        }\n    } else if (state === \"PAUSING\") {\n        if (rms >= stopThresh) {\n            state = \"RUNNING\";\n            quietStartMs = null;\n        } else {\n            const quietSec = (now - quietStartMs) / 1000;\n            if (quietSec >= stopConfirmSec) {\n                const totalRunSec = runStartMs ? (quietStartMs - runStartMs) / 1000 : 0;\n                state = \"DONE\";\n                quietStartMs = null;\n                runStartMs = null;\n                lastDoneStr = new Date(now).toLocaleTimeString();\n                notifyMsg = {\n                    payload: `Laundry is DONE! Cycle took ${formatDuration(totalRunSec)}.`\n                };\n            }\n        }\n    }\n\n    if (state === \"IDLE\") {\n        stateText = confirmStartMs\n            ? `🟡 STARTING (${Math.floor((now - confirmStartMs) / 1000)}s / ${startConfirmSec}s)`\n            : \"⚪ IDLE (Waiting for cycle)\";\n    } else if (state === \"RUNNING\") {\n        stateText = \"🔵 RUNNING\";\n        runtimeText = formatDuration((now - runStartMs) / 1000);\n    } else if (state === \"PAUSING\") {\n        const q = Math.floor((now - quietStartMs) / 1000);\n        stateText = `🟡 PAUSING (${q}s / ${stopConfirmSec}s)`;\n        runtimeText = formatDuration((now - runStartMs) / 1000);\n    } else if (state === \"DONE\") {\n        stateText = confirmStartMs\n            ? `🟡 NEW CYCLE STARTING (${Math.floor((now - confirmStartMs) / 1000)}s / ${startConfirmSec}s)`\n            : \"✅ LAUNDRY DONE!\";\n    }\n}\n\ncontext.set(\"state\", state);\ncontext.set(\"confirmStartMs\", confirmStartMs);\ncontext.set(\"runStartMs\", runStartMs);\ncontext.set(\"quietStartMs\", quietStartMs);\ncontext.set(\"lastDoneStr\", lastDoneStr);\n\nconst gaugeOut = (rms !== null) ? { payload: Number(rms.toFixed(4)) } : null;\nconst chartOut = (rms !== null)\n    ? [\n        { topic: \"RMS (m/s²)\", payload: Number(rms.toFixed(4)) },\n        { topic: \"Start Threshold\", payload: Number(startThresh.toFixed(4)) }\n      ]\n    : null;\n\nconst tempOut   = { payload: (data.temp_c !== null && data.temp_c !== undefined) ? `${data.temp_c} °C` : \"null\" };\nconst rssiOut   = { payload: (data.rssi !== undefined) ? `${data.rssi} dBm` : \"—\" };\nconst uptimeOut = { payload: `#${data.seq ?? \"?\"} (${formatDuration(data.uptime_s ?? 0)})` };\n\nreturn [\n    { payload: stateText },\n    { payload: runtimeText },\n    { payload: lastDoneStr },\n    gaugeOut,\n    chartOut,\n    tempOut,\n    rssiOut,\n    uptimeOut,\n    notifyMsg\n];",
+        "outputs": 9,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 700,
+        "y": 240,
+        "wires": [
+            [
+                "ui_txt_state"
+            ],
+            [
+                "ui_txt_runtime"
+            ],
+            [
+                "ui_txt_lastdone"
+            ],
+            [
+                "ui_gauge_rms"
+            ],
+            [
+                "ui_chart_rms"
+            ],
+            [
+                "ui_txt_temp"
+            ],
+            [
+                "ui_txt_rssi"
+            ],
+            [
+                "ui_txt_uptime"
+            ],
+            [
+                "ui_notify_done"
+            ]
+        ]
+    },
+    {
+        "id": "ui_txt_online",
+        "type": "ui-text",
+        "z": "tab_laundry",
+        "group": "ui_group_live",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "name": "ESP32 Online Status",
+        "label": "ESP32 Status",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#71717a",
+        "wrapText": false,
+        "className": "",
+        "x": 720,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "ui_txt_state",
+        "type": "ui-text",
+        "z": "tab_laundry",
+        "group": "ui_group_status",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "name": "Laundry State",
+        "label": "State",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": true,
+        "font": "",
+        "fontSize": "18",
+        "color": "#111827",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 980,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "ui_txt_runtime",
+        "type": "ui-text",
+        "z": "tab_laundry",
+        "group": "ui_group_status",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "name": "Cycle Runtime",
+        "label": "Cycle Runtime",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#71717a",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 980,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "ui_txt_lastdone",
+        "type": "ui-text",
+        "z": "tab_laundry",
+        "group": "ui_group_status",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "name": "Last Finished",
+        "label": "Last Finished",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#71717a",
+        "wrapText": false,
+        "className": "",
+        "x": 970,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "ui_gauge_rms",
+        "type": "ui-gauge",
+        "z": "tab_laundry",
+        "name": "Vibration RMS Gauge",
+        "group": "ui_group_live",
+        "order": 1,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 6,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "Vibration RMS",
+        "alwaysShowTitle": false,
+        "units": "m/s²",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": "0",
+                "color": "#5cd65c",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "0.15",
+                "color": "#0094ce",
+                "text": "",
+                "textType": "label"
+            },
+            {
+                "from": "1.2",
+                "color": "#ea5353",
+                "text": "",
+                "textType": "label"
+            }
+        ],
+        "min": 0,
+        "max": "3",
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 1000,
+        "y": 240,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "ui_chart_rms",
+        "type": "ui-chart",
+        "z": "tab_laundry",
+        "group": "ui_group_chart",
+        "name": "Vibration RMS Chart",
+        "label": "Vibration RMS vs Start Threshold (Last 60 Min)",
+        "order": 1,
+        "chartType": "line",
+        "category": "topic",
+        "categoryType": "msg",
+        "xAxisLabel": "",
+        "xAxisProperty": "",
+        "xAxisPropertyType": "timestamp",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "RMS (m/s²)",
+        "yAxisProperty": "payload",
+        "yAxisPropertyType": "msg",
+        "ymin": "0",
+        "ymax": "",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "circle",
+        "pointRadius": 2,
+        "showLegend": true,
+        "removeOlder": "60",
+        "removeOlderUnit": "60",
+        "removeOlderPoints": "",
+        "colors": [
+            "#0094ce",
+            "#f59e0b",
+            "#2ca02c",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000",
+            "#000000"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 12,
+        "height": 5,
+        "className": "",
+        "interpolation": "linear",
+        "x": 1000,
+        "y": 280,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "ui_txt_temp",
+        "type": "ui-text",
+        "z": "tab_laundry",
+        "group": "ui_group_live",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "name": "Sensor Temp",
+        "label": "MPU6050 Temp",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#71717a",
+        "wrapText": false,
+        "className": "",
+        "x": 970,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "ui_txt_rssi",
+        "type": "ui-text",
+        "z": "tab_laundry",
+        "group": "ui_group_live",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "name": "Wi-Fi Signal",
+        "label": "Wi-Fi RSSI",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#71717a",
+        "wrapText": false,
+        "className": "",
+        "x": 970,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "ui_txt_uptime",
+        "type": "ui-text",
+        "z": "tab_laundry",
+        "group": "ui_group_live",
+        "order": 5,
+        "width": 0,
+        "height": 0,
+        "name": "Seq & Uptime",
+        "label": "Packet / Uptime",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#71717a",
+        "wrapText": false,
+        "className": "",
+        "x": 980,
+        "y": 400,
+        "wires": []
+    },
+    {
+        "id": "ui_notify_done",
+        "type": "ui-notification",
+        "z": "tab_laundry",
+        "ui": "a5f0c1d2e3b40010",
+        "position": "top right",
+        "colorDefault": false,
+        "color": "#22c55e",
+        "displayTime": "15",
+        "showCountdown": true,
+        "outputs": 0,
+        "allowDismiss": true,
+        "dismissText": "Dismiss",
+        "allowConfirm": false,
+        "confirmText": "",
+        "raw": false,
+        "className": "",
+        "name": "Laundry Done Popup",
+        "x": 1000,
+        "y": 440,
+        "wires": []
+    },
+    {
+        "id": "a5f0c1d2e3b40020",
+        "type": "mqtt-broker",
+        "name": "EMQX",
+        "broker": "uff9ef93.ala.us-east-1.emqxsl.com",
+        "port": "8883",
+        "tls": "a5f0c1d2e3b40021",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": true,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "ui_group_controls",
+        "type": "ui-group",
+        "name": "Calibration & Controls",
+        "page": "ui_page_laundry",
+        "width": "12",
+        "height": "1",
+        "order": 4,
+        "showTitle": true,
+        "className": "",
+        "visible": true,
+        "disabled": false
+    },
+    {
+        "id": "ui_group_status",
+        "type": "ui-group",
+        "name": "Cycle Status",
+        "page": "ui_page_laundry",
+        "width": "6",
+        "height": "1",
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": true,
+        "disabled": false
+    },
+    {
+        "id": "ui_group_live",
+        "type": "ui-group",
+        "name": "Live Vibration & Device",
+        "page": "ui_page_laundry",
+        "width": "6",
+        "height": "1",
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": true,
+        "disabled": false
+    },
+    {
+        "id": "ui_group_chart",
+        "type": "ui-group",
+        "name": "Vibration History",
+        "page": "ui_page_laundry",
+        "width": "12",
+        "height": "1",
+        "order": 3,
+        "showTitle": true,
+        "className": "",
+        "visible": true,
+        "disabled": false
+    },
+    {
+        "id": "a5f0c1d2e3b40010",
+        "type": "ui-base",
+        "name": "IoT@UCI",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": false
+    },
+    {
+        "id": "a5f0c1d2e3b40021",
+        "type": "tls-config",
+        "name": "Verify broker (system CAs)",
+        "cert": "",
+        "key": "",
+        "ca": "",
+        "certname": "",
+        "keyname": "",
+        "caname": "",
+        "servername": "",
+        "verifyservercert": true,
+        "alpnprotocol": ""
+    },
+    {
+        "id": "ui_page_laundry",
+        "type": "ui-page",
+        "name": "Laundry Monitor",
+        "ui": "a5f0c1d2e3b40010",
+        "path": "/laundry",
+        "icon": "washing-machine",
+        "layout": "grid",
+        "theme": "ui_theme_laundry",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "3"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "6"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "9"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "order": 2,
+        "className": "",
+        "visible": true,
+        "disabled": false
+    },
+    {
+        "id": "ui_theme_laundry",
+        "type": "ui-theme",
+        "name": "Laundry Theme",
+        "colors": {
+            "surface": "#ffffff",
+            "primary": "#0094ce",
+            "bgPage": "#eeeeee",
+            "groupBg": "#ffffff",
+            "groupOutline": "#cccccc"
+        },
+        "sizes": {
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px",
+            "density": "default"
+        }
+    },
+    {
+        "id": "967f1ac2301f26a5",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@flowfuse/node-red-dashboard": "1.36.1"
+        }
+    }
+]

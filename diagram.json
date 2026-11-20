@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "author": "Anonymous maker",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-mpu6050",
+      "id": "imu1",
+      "top": 22.18,
+      "left": 146.92,
+      "rotate": 270,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "imu1:VCC", "esp:3V3", "red", [ "h0" ] ],
+    [ "imu1:GND", "esp:GND.2", "black", [ "h0" ] ],
+    [ "esp:22", "imu1:SCL", "green", [ "v-9.6", "h62.44" ] ],
+    [ "imu1:SDA", "esp:21", "green", [ "h0" ] ]
+  ],
+  "dependencies": {},
+  "serialMonitor": {
+    "collapse": false,
+    "convertEol": false,
+    "display": "terminal",
+    "newline": "lf"
+  }
+}
