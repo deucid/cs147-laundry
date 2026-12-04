@@ -13,7 +13,7 @@
         "name": "Telemetry (iot/T23/telemetry)",
         "topic": "iot/T23/telemetry",
         "qos": "0",
-        "datatype": "auto-detect",
+        "datatype": "utf8",
         "broker": "a5f0c1d2e3b40020",
         "nl": false,
         "rap": true,
@@ -23,7 +23,8 @@
         "y": 180,
         "wires": [
             [
-                "fn_laundry_fsm"
+                "fn_laundry_fsm",
+                "fn_verify_sig"
             ]
         ]
     },
@@ -45,6 +46,102 @@
         "wires": [
             [
                 "fn_format_status"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt_in_pubkey",
+        "type": "mqtt in",
+        "z": "tab_laundry",
+        "name": "Device Pubkey (iot/T23/pubkey)",
+        "topic": "iot/T23/pubkey",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "a5f0c1d2e3b40020",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 180,
+        "y": 460,
+        "wires": [
+            [
+                "fn_verify_sig"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt_in_sig",
+        "type": "mqtt in",
+        "z": "tab_laundry",
+        "name": "Telemetry Sig (iot/T23/telemetry/sig)",
+        "topic": "iot/T23/telemetry/sig",
+        "qos": "0",
+        "datatype": "utf8",
+        "broker": "a5f0c1d2e3b40020",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 190,
+        "y": 520,
+        "wires": [
+            [
+                "fn_verify_sig"
+            ]
+        ]
+    },
+    {
+        "id": "inj_demo_tamper",
+        "type": "inject",
+        "z": "tab_laundry",
+        "name": "Demo: Test Tampered Sig",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "demo_tamper",
+        "payload": "{\"seq\":9999,\"alg\":\"ES256\",\"sig\":\"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000\"}",
+        "payloadType": "str",
+        "x": 180,
+        "y": 580,
+        "wires": [
+            [
+                "fn_verify_sig"
+            ]
+        ]
+    },
+    {
+        "id": "fn_verify_sig",
+        "type": "function",
+        "z": "tab_laundry",
+        "name": "Verify ATECC608A Signature (ES256)",
+        "func": "const topic = String(msg.topic || \"\");\n\nfunction verifyPair(seq, rawStr, sigData) {\n    const pubkeyHex = context.get(\"pubkeyHex\");\n    if (!pubkeyHex) {\n        return { payload: `⚠️ Waiting for pubkey (seq #${seq})` };\n    }\n    let okCount = context.get(\"okCount\") || 0;\n    let failCount = context.get(\"failCount\") || 0;\n\n    let valid = false;\n    try {\n        const sigHex = String(sigData.sig || \"\").trim().toLowerCase();\n        if (/^[0-9a-f]{128}$/.test(sigHex) && sigData.alg === \"ES256\") {\n            // ASN.1 DER SubjectPublicKeyInfo prefix for P-256 (prime256v1) uncompressed key (0x04 || X || Y)\n            const spkiPrefix = Buffer.from(\"3059301306072a8648ce3d020106082a8648ce3d03010703420004\", \"hex\");\n            const pubKeyDer = Buffer.concat([spkiPrefix, Buffer.from(pubkeyHex, \"hex\")]);\n            const pubKeyObj = crypto.createPublicKey({\n                key: pubKeyDer,\n                format: \"der\",\n                type: \"spki\"\n            });\n            valid = crypto.verify(\n                \"sha256\",\n                Buffer.from(rawStr, \"utf8\"),\n                { key: pubKeyObj, dsaEncoding: \"ieee-p1363\" },\n                Buffer.from(sigHex, \"hex\")\n            );\n        }\n    } catch (err) {\n        node.warn(\"Signature verification error: \" + err.message);\n        valid = false;\n    }\n\n    if (valid) {\n        okCount++;\n        context.set(\"okCount\", okCount);\n        return {\n            payload: `✅ Verified ES256 (#${seq} | ok: ${okCount}, fail: ${failCount})`\n        };\n    } else {\n        failCount++;\n        context.set(\"failCount\", failCount);\n        return {\n            payload: `❌ INVALID SIG (#${seq} | ok: ${okCount}, fail: ${failCount})`\n        };\n    }\n}\n\n// 1. Public Key message (retained on iot/T23/pubkey)\nif (topic.endsWith(\"/pubkey\")) {\n    const hex = String(msg.payload || \"\").trim().toLowerCase();\n    if (/^[0-9a-f]{128}$/.test(hex)) {\n        context.set(\"pubkeyHex\", hex);\n        const okCount = context.get(\"okCount\") || 0;\n        const failCount = context.get(\"failCount\") || 0;\n        if (okCount === 0 && failCount === 0) {\n            return { payload: `🔑 Pubkey loaded (${hex.slice(0, 8)}…)` };\n        }\n        return null;\n    }\n    return { payload: \"⚠️ Invalid pubkey format\" };\n}\n\n// 2. Demo Tamper button test\nif (topic === \"demo_tamper\") {\n    let sigObj = {};\n    try { sigObj = JSON.parse(String(msg.payload)); } catch (e) {}\n    return verifyPair(sigObj.seq || 9999, \"{\\\"seq\\\":9999,\\\"tampered\\\":true}\", sigObj);\n}\n\n// 3. Raw Telemetry message (iot/T23/telemetry)\nif (topic.endsWith(\"/telemetry\")) {\n    const raw = (typeof msg.payload === \"string\") ? msg.payload : JSON.stringify(msg.payload);\n    let parsed;\n    try {\n        parsed = JSON.parse(raw);\n    } catch (e) {\n        return null;\n    }\n    if (!parsed || typeof parsed.seq !== \"number\") return null;\n\n    let teleMap = context.get(\"teleMap\") || {};\n    teleMap[parsed.seq] = raw;\n    const keys = Object.keys(teleMap).map(Number).sort((a, b) => a - b);\n    while (keys.length > 20) {\n        delete teleMap[keys.shift()];\n    }\n    context.set(\"teleMap\", teleMap);\n\n    let sigMap = context.get(\"sigMap\") || {};\n    if (sigMap[parsed.seq]) {\n        const sigObj = sigMap[parsed.seq];\n        delete sigMap[parsed.seq];\n        context.set(\"sigMap\", sigMap);\n        return verifyPair(parsed.seq, raw, sigObj);\n    }\n    return null;\n}\n\n// 4. Signature message (iot/T23/telemetry/sig)\nif (topic.endsWith(\"/telemetry/sig\")) {\n    let sigObj = msg.payload;\n    if (typeof sigObj === \"string\") {\n        try {\n            sigObj = JSON.parse(sigObj);\n        } catch (e) {\n            return null;\n        }\n    }\n    if (!sigObj || typeof sigObj.seq !== \"number\") return null;\n\n    let teleMap = context.get(\"teleMap\") || {};\n    if (teleMap[sigObj.seq]) {\n        const raw = teleMap[sigObj.seq];\n        delete teleMap[sigObj.seq];\n        context.set(\"teleMap\", teleMap);\n        return verifyPair(sigObj.seq, raw, sigObj);\n    } else {\n        let sigMap = context.get(\"sigMap\") || {};\n        sigMap[sigObj.seq] = sigObj;\n        const keys = Object.keys(sigMap).map(Number).sort((a, b) => a - b);\n        while (keys.length > 20) {\n            delete sigMap[keys.shift()];\n        }\n        context.set(\"sigMap\", sigMap);\n        return null;\n    }\n}\n\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [
+            {
+                "var": "crypto",
+                "module": "crypto"
+            }
+        ],
+        "x": 510,
+        "y": 500,
+        "wires": [
+            [
+                "ui_txt_sig"
             ]
         ]
     },
@@ -277,7 +374,8 @@
                 "ui_txt_uptime"
             ],
             [
-                "ui_notify_done"
+                "ui_notify_done",
+                "ui_tpl_desktop_notify"
             ]
         ]
     },
@@ -301,6 +399,28 @@
         "className": "",
         "x": 720,
         "y": 80,
+        "wires": []
+    },
+    {
+        "id": "ui_txt_sig",
+        "type": "ui-text",
+        "z": "tab_laundry",
+        "group": "ui_group_live",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "name": "Signature Verification Status",
+        "label": "ATECC608A Signature",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#71717a",
+        "wrapText": false,
+        "className": "",
+        "x": 850,
+        "y": 500,
         "wires": []
     },
     {
@@ -493,7 +613,7 @@
         "type": "ui-text",
         "z": "tab_laundry",
         "group": "ui_group_live",
-        "order": 3,
+        "order": 4,
         "width": 0,
         "height": 0,
         "name": "Sensor Temp",
@@ -515,7 +635,7 @@
         "type": "ui-text",
         "z": "tab_laundry",
         "group": "ui_group_live",
-        "order": 4,
+        "order": 5,
         "width": 0,
         "height": 0,
         "name": "Wi-Fi Signal",
@@ -537,7 +657,7 @@
         "type": "ui-text",
         "z": "tab_laundry",
         "group": "ui_group_live",
-        "order": 5,
+        "order": 6,
         "width": 0,
         "height": 0,
         "name": "Seq & Uptime",
@@ -575,6 +695,30 @@
         "x": 1000,
         "y": 440,
         "wires": []
+    },
+    {
+        "id": "ui_tpl_desktop_notify",
+        "type": "ui-template",
+        "z": "tab_laundry",
+        "group": "ui_group_status",
+        "page": "",
+        "ui": "",
+        "name": "Browser Desktop Notification",
+        "order": 5,
+        "width": 0,
+        "height": 0,
+        "head": "",
+        "format": "<template>\n  <div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;font-size:14px;\">\n    <span>\n      <strong>Desktop Alert:</strong>\n      <span v-if=\"perm === 'granted'\" style=\"color:#16a34a;margin-left:6px;\">🔔 Enabled</span>\n      <span v-else-if=\"perm === 'denied'\" style=\"color:#dc2626;margin-left:6px;\">🔕 Blocked in browser</span>\n      <span v-else style=\"color:#d97706;margin-left:6px;\">⚠️ Click Enable</span>\n    </span>\n    <div style=\"display:flex;gap:6px;\">\n      <button v-if=\"perm !== 'granted'\" @click=\"requestPerm\"\n        style=\"padding:4px 10px;border-radius:4px;border:1px solid #0094ce;background:#0094ce;color:#fff;cursor:pointer;font-size:13px;\">\n        Enable Alerts\n      </button>\n      <button @click=\"sendTest\"\n        style=\"padding:4px 10px;border-radius:4px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;cursor:pointer;font-size:13px;\">\n        Test\n      </button>\n    </div>\n  </div>\n</template>\n\n<script>\nexport default {\n  data() {\n    return {\n      perm: (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported',\n      lastMsgId: null\n    };\n  },\n  watch: {\n    msg: {\n      handler(newMsg) {\n        if (!newMsg || !newMsg.payload) return;\n        if (newMsg._msgid && newMsg._msgid === this.lastMsgId) return;\n        this.lastMsgId = newMsg._msgid || Date.now();\n        this.fireNotification('🧺 Laundry Monitor — Cycle Done!', String(newMsg.payload));\n      },\n      deep: true\n    }\n  },\n  methods: {\n    async requestPerm() {\n      if (typeof Notification === 'undefined') return;\n      this.perm = await Notification.requestPermission();\n      if (this.perm === 'granted') {\n        this.fireNotification('🧺 Laundry Monitor', 'Desktop notifications are enabled!');\n      }\n    },\n    sendTest() {\n      if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {\n        this.requestPerm();\n        return;\n      }\n      this.fireNotification('🧺 Laundry Monitor (Test)', 'Desktop alert test successful!');\n    },\n    fireNotification(title, body) {\n      if (typeof Notification === 'undefined') return;\n      this.perm = Notification.permission;\n      if (this.perm === 'granted') {\n        try {\n          new Notification(title, {\n            body: body,\n            tag: 'laundry-done-' + Date.now(),\n            requireInteraction: true\n          });\n        } catch (e) {\n          console.warn('Notification error:', e);\n        }\n      }\n    }\n  }\n};\n</script>",
+        "storeOutMessages": false,
+        "passthru": false,
+        "resendOnRefresh": false,
+        "templateScope": "local",
+        "className": "",
+        "x": 1020,
+        "y": 490,
+        "wires": [
+            []
+        ]
     },
     {
         "id": "a5f0c1d2e3b40020",
