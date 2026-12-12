@@ -33,7 +33,6 @@ MPU-6050 --I2C--> ESP32 --Wi-Fi + TLS (MQTT)--> Cloud broker --> Node-RED dashbo
 | Potentiometer | 1 | Adjustable vibration threshold (reported as %) |
 | SPI SSD1306 OLED | 1 | Local status (Wi-Fi, TLS, signing) |
 | Breadboard, jumper wires, USB cable | - | Wiring |
-| USB power bank / wall adapter | 1 | Power |
 
 ### Wiring
 
